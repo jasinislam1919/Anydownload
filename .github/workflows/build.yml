@@ -1,0 +1,143 @@
+name: Build AV Tools
+
+# Every push to main:  1) publishes the web app to GitHub Pages
+#                      2) builds the helper for Windows, macOS and Linux
+#                      3) publishes a release with the downloads
+# A weekly run rebuilds with the newest yt-dlp so downloads keep working.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: av-tools-build
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Arrange files (works even if uploaded without folders)
+        run: |
+          if [ ! -d web ]; then mkdir -p web && mv index.html style.css app.js fx.js logo.svg web/; fi
+          if [ ! -d helper ]; then mkdir -p helper && mv avtools_helper.py requirements.txt helper/; fi
+      - uses: actions/configure-pages@v5
+      - name: Point the page at this repository
+        run: sed -i "s|<meta name=\"av-repo\" content=\"\">|<meta name=\"av-repo\" content=\"${{ github.repository }}\">|" web/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  helper:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            deno: x86_64-pc-windows-msvc
+            out: AVTools-Helper-windows.exe
+          - os: macos-latest
+            name: macos
+            deno: aarch64-apple-darwin
+            out: AVTools-Helper-macos.zip
+          - os: ubuntu-latest
+            name: linux
+            deno: x86_64-unknown-linux-gnu
+            out: AVTools-Helper-linux.zip
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Arrange files (works even if uploaded without folders)
+        run: |
+          if [ ! -d web ]; then mkdir -p web && mv index.html style.css app.js fx.js logo.svg web/; fi
+          if [ ! -d helper ]; then mkdir -p helper && mv avtools_helper.py requirements.txt helper/; fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r helper/requirements.txt pyinstaller
+
+      - name: Add Deno (needed by YouTube)
+        run: |
+          mkdir -p helper/bin
+          curl -fsSL -o deno.zip "https://github.com/denoland/deno/releases/latest/download/deno-${{ matrix.deno }}.zip"
+          python -m zipfile -e deno.zip helper/bin
+          chmod +x helper/bin/deno* || true
+
+      - name: Tell the helper where the web app lives
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          REPO="${GITHUB_REPOSITORY#*/}"
+          echo "https://${OWNER}.github.io/${REPO}/" > helper/ui_url.txt
+          cat helper/ui_url.txt
+
+      - name: Build
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then SEP=";"; else SEP=":"; fi
+          pyinstaller --onefile --noconfirm --clean --name AVTools-Helper \
+            --collect-all yt_dlp --collect-all yt_dlp_ejs --collect-all imageio_ffmpeg \
+            --add-data "helper/bin${SEP}bin" --add-data "helper/ui_url.txt${SEP}." \
+            helper/avtools_helper.py
+
+      - name: Self-test the build
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then BIN=dist/AVTools-Helper.exe; else BIN=dist/AVTools-Helper; fi
+          "$BIN" --selftest
+
+      - name: Package
+        run: |
+          mkdir -p out
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp dist/AVTools-Helper.exe "out/${{ matrix.out }}"
+          else
+            chmod +x dist/AVTools-Helper
+            (cd dist && zip -q "../out/${{ matrix.out }}" AVTools-Helper)
+          fi
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/${{ matrix.out }}
+          if-no-files-found: error
+
+  release:
+    needs: [pages, helper]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: AV Tools v1.0.${{ github.run_number }}
+          make_latest: true
+          generate_release_notes: true
+          body: |
+            Download the helper for your system, run it, then it opens AV Tools for you.
+            Built with the newest yt-dlp at build time.
+          files: dist/*
