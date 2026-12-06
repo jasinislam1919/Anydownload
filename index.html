@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AV Tools - Audio and Video</title>
+<meta name="description" content="Download video and audio from any link. Convert and trim local files. Everything runs on your own device.">
+<meta name="theme-color" content="#040406">
+<!-- Optional: set your repo if this page is not served from github.io/<repo>/ -->
+<meta name="av-repo" content="">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="l-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2447"/><stop offset="1" stop-color="#0b0a13"/></linearGradient>
+  <linearGradient id="l-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".06"/></linearGradient>
+  <linearGradient id="l-bars" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#b9a3fb"/></linearGradient>
+  <linearGradient id="l-play" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+</defs></svg>
+
+<div class="bg" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="floor"></i><i class="spot"></i></div>
+
+<div class="gate" id="gate"><div class="glass gate-card" id="gate-card"></div></div>
+
+<div class="app" id="app" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 128 128" aria-hidden="true">
+        <rect x="4" y="4" width="120" height="120" rx="34" fill="url(#l-tile)"/>
+        <rect x="4.5" y="4.5" width="119" height="119" rx="33.5" fill="none" stroke="url(#l-rim)"/>
+        <g fill="url(#l-bars)">
+          <rect class="lb b1" x="25" y="50" width="11" height="28" rx="5.5"/>
+          <rect class="lb b2" x="42" y="34" width="11" height="60" rx="5.5"/>
+          <rect class="lb b3" x="59" y="44" width="11" height="40" rx="5.5"/>
+        </g>
+        <path d="M86 46 L104 64 L86 82 Z" fill="url(#l-play)" stroke="url(#l-play)" stroke-width="9" stroke-linejoin="round"/>
+      </svg>
+      <div class="brand-text"><b>AV Tools</b><small>Audio and Video</small></div>
+    </div>
+    <div class="conn glass soft" id="conn"><i class="dot"></i><span>Connecting</span></div>
+  </header>
+
+  <main id="main">
+    <!-- DOWNLOAD -->
+    <section class="view" id="v-download">
+      <div class="stage" id="stage" aria-hidden="true">
+        <div class="scene"><div class="float"><div class="obj" id="obj">
+          <i class="halo"></i>
+          <div class="ring" id="ring"><div class="spin"></div></div>
+          <div class="ring dots" id="dots"><div class="spin"></div></div>
+          <i class="plate s" style="--z:-18"></i><i class="plate s" style="--z:-15"></i><i class="plate s" style="--z:-12"></i>
+          <i class="plate s" style="--z:-9"></i><i class="plate s" style="--z:-6"></i><i class="plate s" style="--z:-3"></i>
+          <div class="plate front"><i class="shine"></i></div>
+          <i class="bb" style="--h:44px;--x:82px;--bz:26px;--d:0s"></i>
+          <i class="bb" style="--h:88px;--x:107px;--bz:44px;--d:-.35s"></i>
+          <i class="bb" style="--h:60px;--x:132px;--bz:34px;--d:-.7s"></i>
+          <svg class="tri" viewBox="0 0 48 64"><path d="M12 12 L38 32 L12 52 Z" fill="url(#l-play)" stroke="url(#l-play)" stroke-width="12" stroke-linejoin="round"/></svg>
+          <i class="shadow"></i>
+        </div></div></div>
+      </div>
+      <header class="head center">
+        <h1 class="xtitle">Paste any link</h1>
+        <p>Video or audio from almost any site, saved with its original title. Everything stays on this device.</p>
+      </header>
+      <div class="glass slab" id="slab">
+        <textarea id="url" rows="1" spellcheck="false" autocomplete="off" placeholder="Paste one or more links"></textarea>
+        <button class="btn ghost icon-btn" id="paste" title="Paste from clipboard" aria-label="Paste from clipboard"><span class="i" data-i="paste"></span></button>
+        <button class="btn primary" id="fetch">Get</button>
+      </div>
+      <div id="fetch-state" class="hint"></div>
+      <div id="result"></div>
+    </section>
+
+    <!-- QUEUE -->
+    <section class="view" id="v-queue" hidden>
+      <header class="head row">
+        <div><h1 class="xtitle">Queue</h1><p id="queue-sub">Active and finished downloads.</p></div>
+        <button class="btn ghost" id="clear-done">Clear finished</button>
+      </header>
+      <div id="jobs" class="stack"></div>
+      <div class="empty" id="jobs-empty"><b>Nothing here yet</b><span>Paste a link on the Download tab to start.</span></div>
+    </section>
+
+    <!-- CONVERT -->
+    <section class="view" id="v-convert" hidden>
+      <header class="head">
+        <h1 class="xtitle">Convert</h1>
+        <p>Turn local files into another format, trim them, or pull the audio out. Files are processed on this device only.</p>
+      </header>
+      <label class="glass drop" id="drop" tabindex="0">
+        <span class="i big" data-i="upload"></span>
+        <b>Drop files here</b>
+        <span>or click to choose audio and video files</span>
+        <input type="file" id="file" multiple accept="audio/*,video/*,.mkv,.flac,.opus,.m4a,.webm" hidden>
+      </label>
+      <div id="convert-panel"></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="view" id="v-history" hidden>
+      <header class="head row">
+        <div><h1 class="xtitle">History</h1><p id="hist-sub">Everything you saved.</p></div>
+        <button class="btn ghost" id="clear-hist">Clear all</button>
+      </header>
+      <div class="glass searchbar"><span class="i" data-i="search"></span><input id="hist-q" placeholder="Search history" autocomplete="off"></div>
+      <div id="hist" class="stack"></div>
+      <div class="empty" id="hist-empty" hidden><b>No history yet</b><span>Finished downloads and conversions show up here.</span></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="v-settings" hidden>
+      <header class="head"><h1 class="xtitle">Settings</h1><p>Changes save automatically.</p></header>
+      <div id="settings-body" class="stack"></div>
+    </section>
+  </main>
+
+  <nav class="dock glass" id="nav" aria-label="Main">
+    <i class="puck" id="puck"></i>
+    <button data-view="download" aria-current="page" aria-label="Download"><span class="i" data-i="download"></span><span class="tip">Download</span></button>
+    <button data-view="queue" aria-label="Queue"><span class="i" data-i="queue"></span><em class="badge" id="badge" hidden>0</em><span class="tip">Queue</span></button>
+    <button data-view="convert" aria-label="Convert"><span class="i" data-i="convert"></span><span class="tip">Convert</span></button>
+    <button data-view="history" aria-label="History"><span class="i" data-i="history"></span><span class="tip">History</span></button>
+    <button data-view="settings" aria-label="Settings"><span class="i" data-i="settings"></span><span class="tip">Settings</span></button>
+  </nav>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="fx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
